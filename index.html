@@ -299,6 +299,16 @@
   }
   .phone-badge.soon{background:rgba(255,176,32,.16); color:#ffb020; border:1px solid rgba(255,176,32,.35);}
   .phone-badge.owned{background:rgba(48,209,88,.16); color:#30d158; border:1px solid rgba(48,209,88,.35);}
+  .phone-badge.discount{
+    background:linear-gradient(135deg,#ff3d8a,#ef2b4d); color:#fff; border:none;
+    box-shadow:0 4px 14px -4px rgba(255,61,138,.6); font-weight:900;
+    animation: discountPop .55s cubic-bezier(.34,1.56,.64,1);
+  }
+  @keyframes discountPop{ from{ transform:scale(.4) rotate(-8deg); opacity:0; } to{ transform:scale(1) rotate(0); opacity:1; } }
+  .discount-pill{
+    display:inline-block; vertical-align:middle; margin-left:8px; font-size:11px; font-weight:900;
+    background:linear-gradient(135deg,#ff3d8a,#ef2b4d); color:#fff; padding:3px 9px; border-radius:999px;
+  }
   .phone-thumb{
     height:120px; border-radius:14px; display:flex; align-items:center; justify-content:center;
     background:radial-gradient(circle at 50% 30%, rgba(138,77,255,.22), transparent 65%), #0b0b0d;
@@ -462,6 +472,11 @@
   .admin-status-row{display:flex; gap:6px; flex-wrap:wrap;}
   .admin-grid-2{display:grid; grid-template-columns:1fr 1fr; gap:8px;}
   .admin-grid-2 input{padding:11px 12px; font-size:14px;}
+  .color-swatch{
+    width:26px; height:26px; border-radius:8px; cursor:pointer; flex-shrink:0;
+    border:2px solid rgba(255,255,255,.12); transition:transform .12s ease;
+  }
+  .color-swatch:hover{transform:scale(1.12);}
 
   .top-grid{ display:block; }
   .sidebar-brand{ display:none; }
@@ -612,10 +627,23 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
     {id:"notes",    label:"Нотатки",      icon:"\uD83D\uDCDD", bg:"linear-gradient(145deg,#ffd873,#f0a500)"},
     {id:"gallery",  label:"Галерея",      icon:"\uD83D\uDDBC\uFE0F", bg:"linear-gradient(145deg,#a06bff,#5b21b6)"},
     {id:"browser",  label:"Браузер",      icon:"\uD83C\uDF10", bg:"linear-gradient(145deg,#4fa3ff,#1558b0)"},
-    {id:"weather",  label:"Погода",       icon:"\u26C5", bg:"linear-gradient(145deg,#6dd5fa,#2980b9)"}
+    {id:"weather",  label:"Погода",       icon:"\u26C5", bg:"linear-gradient(145deg,#6dd5fa,#2980b9)"},
+    {id:"unrgame",  label:"ЮНР Ігри",     icon:"\uD83C\uDFAE", bg:"linear-gradient(145deg,#ff3d8a,#8a4dff)"}
   ];
+  // Ці застосунки стоять на телефоні завжди, їх не можна вимкнути чи "не встановити" — як заводські.
+  var FORCED_APPS = ["settings", "unrgame"];
   // Вбудовані застосунки, які реально працюють у системі.
-  var WORKING_APPS = ["maps","clock","settings","calc","bank","notes","camera","gallery","music","weather","browser","messages"];
+  var WORKING_APPS = ["maps","clock","settings","calc","bank","notes","camera","gallery","music","weather","browser","messages","unrgame"];
+  var PRESET_APP_COLORS = ["#ff3d8a","#8a4dff","#30d158","#0aa8ff","#ffb020","#ef2b4d","#c9a961","#4a4a52"];
+  // Обгортає код адміна в самостійну сторінку для sandbox-iframe.
+  function buildCustomAppDoc(content){
+    return '<!DOCTYPE html><html><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+      '<style>*{box-sizing:border-box;} html,body{margin:0;padding:14px;background:#0a0a10;color:#fff;' +
+      'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;min-height:100vh;}' +
+      'img,video{max-width:100%;} a{color:#c6a5ff;}</style></head><body>' +
+      (content || '') + '</body></html>';
+  }
 
   // Повний список = вбудовані + ті, які адмін створив сам.
   function allOsApps(){ return BASE_OS_APPS.concat(state.customApps || []); }
@@ -667,6 +695,27 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
     localFallbackSet("osupdates:list", JSON.stringify(items));
     if(firebaseReady){
       try{ await db.collection("system").doc("osupdates").set({items: items, updatedAt: Date.now()}); return true; }
+      catch(e){ return true; }
+    }
+    return true;
+  }
+
+  // ---- каталог ігор ЮНР Ігри (спільний для всіх гравців) ----
+  async function getUnrGames(){
+    if(firebaseReady){
+      try{
+        var snap = await db.collection("system").doc("unrgames").get();
+        if(snap.exists && Array.isArray(snap.data().items)) return snap.data().items;
+      }catch(e){}
+    }
+    var raw = localFallbackGet("unrgames:list");
+    if(raw){ try{ var v = JSON.parse(raw); if(Array.isArray(v)) return v; }catch(e){} }
+    return [];
+  }
+  async function saveUnrGames(items){
+    localFallbackSet("unrgames:list", JSON.stringify(items));
+    if(firebaseReady){
+      try{ await db.collection("system").doc("unrgames").set({items: items, updatedAt: Date.now()}); return true; }
       catch(e){ return true; }
     }
     return true;
@@ -731,14 +780,14 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
     return (Math.round(mb*10)/10) + " МБ";
   }
   // Дані телефону конкретного гравця: версія системи, встановлені оновлення,
-  // фото, нотатки. Зберігаються разом з профілем користувача.
+  // фото, нотатки, розблоковані через оновлення застосунки.
   function getPhoneData(user, phoneId){
     if(!user.phoneData) user.phoneData = {};
     if(!user.phoneData[phoneId]){
       var cfg = (state.phones || []).filter(function(p){ return p.id === phoneId; })[0];
       user.phoneData[phoneId] = {
         osVersion: (cfg && cfg.osVersion) || "1.0.0-demo",
-        updates: [], photos: [], notes: [], inbox: []
+        updates: [], photos: [], notes: [], inbox: [], unlockedApps: [], installedGames: []
       };
     }
     var d = user.phoneData[phoneId];
@@ -746,13 +795,31 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
     if(!Array.isArray(d.photos)) d.photos = [];
     if(!Array.isArray(d.notes)) d.notes = [];
     if(!Array.isArray(d.inbox)) d.inbox = [];
+    if(!Array.isArray(d.unlockedApps)) d.unlockedApps = [];
+    if(!Array.isArray(d.installedGames)) d.installedGames = [];
     return d;
   }
-  function usedStorageMb(data, updatesList){
+  // Знижка моделі: {percent, label} або null. percent — число 1-95,
+  // label — необов'язковий текст на значку (інакше показується "-N%").
+  function activeDiscount(phone){
+    if(!phone || !phone.discount || !phone.discount.percent) return null;
+    var pct = Math.max(1, Math.min(95, Math.round(phone.discount.percent)));
+    return {percent: pct, label: (phone.discount.label || "").trim() || ("-" + pct + "%")};
+  }
+  function discountedPrice(phone){
+    var d = activeDiscount(phone);
+    if(!d) return phone.price;
+    return Math.round(phone.price * (1 - d.percent/100));
+  }
+  function usedStorageMb(data, updatesList, gamesList){
     var used = SYSTEM_BASE_MB;
     (data.updates || []).forEach(function(uid_){
       var up = (updatesList || []).filter(function(x){ return x.id === uid_; })[0];
       if(up) used += (up.sizeMb || 0);
+    });
+    (data.installedGames || []).forEach(function(gid){
+      var g = (gamesList || []).filter(function(x){ return x.id === gid; })[0];
+      if(g) used += (g.sizeMb || 0);
     });
     used += (data.photos || []).length * PHOTO_MB;
     used += (data.notes || []).length * NOTE_MB;
@@ -1231,6 +1298,7 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
     phones: DEFAULT_PHONES.slice(),
     customApps: [],
     osUpdates: [],
+    osGames: [],
     osUpdatePending: 0,
     osStorageLabel: "",
     adminTab: "goods",
@@ -1400,6 +1468,7 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
       state.phones = await getPhoneCatalog();
       state.customApps = await getCustomApps();
       state.osUpdates = await getOsUpdates();
+      state.osGames = await getUnrGames();
       if(state.screen === "home" && state.tab === "market" && !state.os) render();
     }catch(e){}
   }
@@ -2124,14 +2193,20 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
     var user = state.user;
     var owned = ownsPhone(user, p.id);
     var isSoon = p.status === "soon";
+    var disc = activeDiscount(p);
+    var finalPrice = discountedPrice(p);
     var el = document.createElement("div");
     el.className = "phone-card" + (isSoon ? " soon" : "");
     el.innerHTML =
-      (owned ? '<div class="phone-badge owned">Ваш</div>' : (isSoon ? '<div class="phone-badge soon">Скоро</div>' : '')) +
+      (owned ? '<div class="phone-badge owned">Ваш</div>' : (isSoon ? '<div class="phone-badge soon">Скоро</div>' :
+        (disc ? '<div class="phone-badge discount">' + escapeHtml(disc.label) + '</div>' : ''))) +
       '<div class="phone-thumb"><div class="phone-mini"></div></div>' +
       '<div class="phone-title">' + escapeHtml(p.name) + '</div>' +
       '<div class="phone-spec">' + escapeHtml(p.spec || "") + '</div>' +
-      '<div class="prod-price">' + (isSoon ? '<span style="color:var(--warn);">Скоро буде</span>' : fmt(p.price)) + '</div>' +
+      '<div class="prod-price">' + (isSoon ? '<span style="color:var(--warn);">Скоро буде</span>' :
+        (disc
+          ? '<span style="text-decoration:line-through; opacity:.45; font-weight:600; margin-right:6px;">' + fmt(p.price) + '</span><span style="color:var(--danger);">' + fmt(finalPrice) + '</span>'
+          : fmt(p.price))) + '</div>' +
       '<button class="prod-buy" data-act="open">Подивитись</button>' +
       (owned
         ? '<button class="prod-buy" data-act="use" style="background:var(--brand-grad); border-color:transparent; color:#fff;">Користуватись</button>'
@@ -2152,11 +2227,14 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
     var user = await getUser(state.email);
     if(!user){ showToast("Помилка синхронізації", "error"); return; }
     if(ownsPhone(user, p.id)){ showToast("Цей смартфон вже у вас"); return; }
-    if(user.balance < p.price){ showToast("Недостатньо коштів", "error"); return; }
+    var price = discountedPrice(p);
+    if(user.balance < price){ showToast("Недостатньо коштів", "error"); return; }
 
-    user.balance = Math.round((user.balance - p.price) * 100) / 100;
-    user.phones.push({phoneId: p.id, name: p.name, price: p.price, boughtAt: Date.now()});
-    user.transactions.push({id:uid(), kind:"phone_buy", amount:-p.price, date: Date.now(), purpose:"Смартфон " + p.name});
+    var disc = activeDiscount(p);
+    user.balance = Math.round((user.balance - price) * 100) / 100;
+    user.phones.push({phoneId: p.id, name: p.name, price: price, boughtAt: Date.now()});
+    user.transactions.push({id:uid(), kind:"phone_buy", amount:-price, date: Date.now(),
+      purpose:"Смартфон " + p.name + (disc ? " (" + disc.label + ")" : "")});
 
     var ok = await saveUser(user);
     if(!ok){ showToast("Не вдалося купити смартфон", "error"); return; }
@@ -2271,6 +2349,8 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
     var user = state.user;
     var owned = ownsPhone(user, p.id);
     var isSoon = p.status === "soon";
+    var disc = activeDiscount(p);
+    var finalPrice = discountedPrice(p);
 
     var overlay = document.createElement("div");
     overlay.className = "overlay";
@@ -2278,18 +2358,21 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
     modal.className = "modal";
     modal.innerHTML =
       '<div class="modal-handle"></div>' +
-      '<div class="modal-header"><h2>' + escapeHtml(p.name) + '</h2><button class="close-x" id="modal-close">&times;</button></div>' +
+      '<div class="modal-header"><h2>' + escapeHtml(p.name) + (disc && !owned && !isSoon ? ' <span class="discount-pill">' + escapeHtml(disc.label) + '</span>' : '') + '</h2><button class="close-x" id="modal-close">&times;</button></div>' +
       '<div class="viewer-wrap" id="phone-viewer"></div>' +
       '<div class="info-card" style="margin-top:14px;">' +
         '<div class="info-card-head"><div class="info-card-title">' + escapeHtml(p.spec || "Смартфон ЮНР") + '</div>' +
-        '<div class="prod-price">' + (isSoon ? '<span style="color:var(--warn);">Скоро</span>' : fmt(p.price)) + '</div></div>' +
+        '<div class="prod-price">' + (isSoon ? '<span style="color:var(--warn);">Скоро</span>' :
+          (disc
+            ? '<span style="text-decoration:line-through; opacity:.45; font-weight:600; margin-right:6px; font-size:12px;">' + fmt(p.price) + '</span><span style="color:var(--danger);">' + fmt(finalPrice) + '</span>'
+            : fmt(p.price))) + '</div></div>' +
         '<div class="info-card-sub">' + escapeHtml(p.note || "") + '</div>' +
       '</div>' +
       (owned
         ? '<button class="btn btn-primary" id="phone-use-btn" style="margin-top:14px;">Користуватись</button>'
         : (isSoon
             ? '<button class="btn btn-ghost" disabled style="margin-top:14px; opacity:.6;">Скоро буде</button>'
-            : '<button class="btn btn-primary" id="phone-buy-btn" style="margin-top:14px;">Купити за ' + fmt(p.price) + '</button>'));
+            : '<button class="btn btn-primary" id="phone-buy-btn" style="margin-top:14px;">Купити за ' + fmt(finalPrice) + '</button>'));
     overlay.appendChild(modal);
 
     overlay.addEventListener("click", function(e){ if(e.target === overlay) closeModal(); });
@@ -2398,6 +2481,8 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
     else if(page === "messages") renderOSMessages(body);
     else if(page === "updates") renderOSUpdates(body);
     else if(page === "storage") renderOSStorage(body);
+    else if(page === "unrgame") renderOSUnrGame(body);
+    else if(page && page.indexOf("game:") === 0) renderOSGamePlay(body, page.slice(5));
     else {
       var appDef = osAppById(page);
       if(appDef && appDef.custom && appDef.content && String(appDef.content).trim()) renderOSCustomApp(body, appDef);
@@ -2405,20 +2490,22 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
     }
   }
 
-  function osPageShell(body, title, innerHtml, noPad){
+  function osPageShell(body, title, innerHtml, noPad, backTarget){
     body.innerHTML =
       '<div class="os-page">' +
         '<div class="os-page-head"><button class="os-back" id="os-back">‹</button><h3>' + escapeHtml(title) + '</h3></div>' +
         '<div class="os-page-body' + (noPad ? " nopad" : "") + '" id="os-page-body">' + innerHtml + '</div>' +
       '</div>';
-    body.querySelector("#os-back").addEventListener("click", function(){ state.os.page = "home"; renderOS(); });
+    body.querySelector("#os-back").addEventListener("click", function(){ state.os.page = backTarget || "home"; renderOS(); });
     return body.querySelector("#os-page-body");
   }
 
   function renderOSHome(body){
     var cfg = phoneConfig(state.os.phoneId);
-    var ids = Array.isArray(cfg.apps) && cfg.apps.length ? cfg.apps : ["settings"];
-    if(ids.indexOf("settings") === -1) ids = ids.concat(["settings"]); // налаштування є завжди
+    var d = getPhoneData(state.user, state.os.phoneId);
+    var ids = Array.isArray(cfg.apps) && cfg.apps.length ? cfg.apps.slice() : ["settings"];
+    (d.unlockedApps || []).forEach(function(id){ if(ids.indexOf(id) === -1) ids.push(id); }); // застосунки, розблоковані оновленнями
+    FORCED_APPS.forEach(function(fid){ if(ids.indexOf(fid) === -1) ids.push(fid); }); // налаштування й ЮНР Ігри стоять завжди
     var apps = ids.map(osAppById).filter(Boolean);
 
     body.innerHTML =
@@ -2428,8 +2515,11 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
         '<div class="os-apps">' +
           apps.map(function(a){
             var isReady = isAppWorking(a.id);
+            var isNew = (d.unlockedApps || []).indexOf(a.id) !== -1 && (!Array.isArray(cfg.apps) || cfg.apps.indexOf(a.id) === -1);
             return '<button class="os-app" data-app="' + a.id + '" data-ready="' + (isReady?"1":"0") + '">' +
-              '<div class="os-app-icon" style="background:' + a.bg + ';' + (isReady?"":"opacity:.75;") + '">' + a.icon + '</div>' +
+              '<div class="os-app-icon" style="background:' + a.bg + ';' + (isReady?"":"opacity:.75;") + ' position:relative;">' + a.icon +
+                (isNew ? '<span style="position:absolute; top:-4px; right:-4px; width:14px; height:14px; border-radius:50%; background:#ff3d8a; border:2px solid #14141c;"></span>' : '') +
+              '</div>' +
               '<span>' + a.label + '</span></button>';
           }).join("") +
         '</div>' +
@@ -2645,12 +2735,13 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
     if(!state.os) return;
     var updates = await getOsUpdates();
     state.osUpdates = updates;
+    state.osGames = await getUnrGames();
     var cfg = phoneConfig(state.os.phoneId);
     var d = getPhoneData(state.user, state.os.phoneId);
     var pending = updates.filter(function(u){ return isUpdateForPhone(u, cfg) && d.updates.indexOf(u.id) === -1; });
     state.osUpdatePending = pending.length;
     var cap = specCapacityMb(cfg.spec);
-    var used = usedStorageMb(d, updates);
+    var used = usedStorageMb(d, updates, state.osGames);
     state.osStorageLabel = formatMb(used) + " / " + formatMb(cap);
     if(state.os) renderOS();
   }
@@ -2666,7 +2757,7 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
     var d = getPhoneData(state.user, state.os.phoneId);
     var updates = state.osUpdates || [];
     var cap = specCapacityMb(cfg.spec);
-    var used = usedStorageMb(d, updates);
+    var used = usedStorageMb(d, updates, state.osGames);
     var free = Math.max(0, cap - used);
 
     var available = updates.filter(function(u){ return isUpdateForPhone(u, cfg) && d.updates.indexOf(u.id) === -1; });
@@ -2726,12 +2817,16 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
           if(pct >= 100){
             clearInterval(iv);
             setTimeout(async function(){
+              var newlyUnlocked = [];
               await persistPhoneData(function(d2){
                 if(d2.updates.indexOf(upd.id) === -1) d2.updates.push(upd.id);
                 d2.osVersion = upd.version;
+                (upd.addApps || []).forEach(function(appId){
+                  if(d2.unlockedApps.indexOf(appId) === -1){ d2.unlockedApps.push(appId); newlyUnlocked.push(appId); }
+                });
               });
               await refreshOsMeta();
-              playOSReboot(upd.version);
+              playOSReboot(upd.version, newlyUnlocked);
             }, 500);
           }
         }, 260);
@@ -2740,7 +2835,7 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
   }
 
   // ---------- Перезавантаження після встановлення оновлення (як в iPhone) ----------
-  function playOSReboot(newVersion){
+  function playOSReboot(newVersion, newlyUnlockedAppIds){
     var device = document.querySelector(".os-device");
     if(!device){ state.os.page = "updates"; renderOS(); return; }
 
@@ -2783,6 +2878,10 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
     setTimeout(function(){
       reb.remove();
       showToast("UNR OS оновлено до " + newVersion, "gold");
+      if(newlyUnlockedAppIds && newlyUnlockedAppIds.length){
+        var names = newlyUnlockedAppIds.map(function(id){ var a = osAppById(id); return a ? (a.icon + " " + a.label) : id; }).join(", ");
+        setTimeout(function(){ showToast("Нові застосунки: " + names, "gold"); }, 900);
+      }
       state.os.page = "home";
       renderOS();
     }, 5200);
@@ -2793,12 +2892,14 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
     var cfg = phoneConfig(state.os.phoneId);
     var d = getPhoneData(state.user, state.os.phoneId);
     var updates = state.osUpdates || [];
+    var games = state.osGames || [];
     var cap = specCapacityMb(cfg.spec);
     var sysMb = SYSTEM_BASE_MB;
-    var updMb = usedStorageMb({updates:d.updates, photos:[], notes:[]}, updates) - SYSTEM_BASE_MB;
+    var updMb = usedStorageMb({updates:d.updates, photos:[], notes:[], installedGames:[]}, updates, games) - SYSTEM_BASE_MB;
+    var gamesMb = usedStorageMb({updates:[], photos:[], notes:[], installedGames:d.installedGames}, updates, games) - SYSTEM_BASE_MB;
     var photoMb = d.photos.length * PHOTO_MB;
     var noteMb = d.notes.length * NOTE_MB;
-    var used = sysMb + updMb + photoMb + noteMb;
+    var used = sysMb + updMb + gamesMb + photoMb + noteMb;
     var free = Math.max(0, cap - used);
 
     function seg(label, mb, color){
@@ -2817,7 +2918,8 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
       '</div>' +
       seg("Система", sysMb, "#8a8a92") +
       seg("Оновлення", updMb, "#8a4dff") +
-      seg("Фото (" + d.photos.length + ")", photoMb, "#ff3d8a") +
+      seg("Ігри (" + d.installedGames.length + ")", gamesMb, "#ff3d8a") +
+      seg("Фото (" + d.photos.length + ")", photoMb, "#ff8fc0") +
       seg("Нотатки (" + d.notes.length + ")", noteMb, "#ffb020") +
       seg("Вільно", free, "#30d158") +
       '<div class="os-note">Обсяг пам’яті береться з характеристик моделі. Оновлення системи займають стільки, скільки вказав адміністратор.</div>');
@@ -2898,7 +3000,7 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
       var cfg = phoneConfig(state.os.phoneId);
       var d = getPhoneData(state.user, state.os.phoneId);
       var cap = specCapacityMb(cfg.spec);
-      if(usedStorageMb(d, state.osUpdates || []) + PHOTO_MB > cap){
+      if(usedStorageMb(d, state.osUpdates || [], state.osGames || []) + PHOTO_MB > cap){
         showToast("Немає місця для фото", "error"); return;
       }
       var seed = Math.floor(Math.random()*9000)+100;
@@ -3107,7 +3209,121 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
   }
 
   // ---------- Власний застосунок адміна ----------
+  // ---------- ЮНР Ігри (вбудований магазин ігор) ----------
+  function renderOSUnrGame(body){
+    var cfg = phoneConfig(state.os.phoneId);
+    var d = getPhoneData(state.user, state.os.phoneId);
+    var games = (state.osGames || []).filter(function(g){ return g.status !== "hidden"; });
+    var cap = specCapacityMb(cfg.spec);
+    var used = usedStorageMb(d, state.osUpdates || [], state.osGames || []);
+    var free = Math.max(0, cap - used);
+
+    var html =
+      '<div style="text-align:center; padding:4px 0 18px;">' +
+        '<div style="font-size:42px;">🎮</div>' +
+        '<div style="font-size:16px; font-weight:800; margin-top:8px;">ЮНР Ігри</div>' +
+        '<div style="font-size:11.5px; opacity:.55; margin-top:4px;">Вільно ' + formatMb(free) + ' з ' + formatMb(cap) + '</div>' +
+      '</div>';
+
+    if(games.length === 0){
+      html += '<div class="os-note" style="text-align:center; padding:30px 0;">Адміністратор ще не додав жодної гри.</div>';
+    } else {
+      games.forEach(function(g){
+        var installed = d.installedGames.indexOf(g.id) !== -1;
+        var isSoon = g.status === "soon";
+        var enough = (g.sizeMb || 0) <= free;
+        html +=
+          '<div style="background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.12); border-radius:16px; padding:14px; margin-bottom:12px; display:flex; gap:12px;">' +
+            '<div style="width:52px;height:52px;border-radius:14px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:24px;background:' + (g.bg||"linear-gradient(145deg,#ff3d8a,#8a4dff)") + ';">' + (g.icon||"🎮") + '</div>' +
+            '<div style="flex:1; min-width:0;">' +
+              '<div style="font-size:14.5px; font-weight:800;">' + escapeHtml(g.name) + (isSoon ? ' <span class="os-chip soon" style="margin-left:4px;">Скоро</span>' : '') + '</div>' +
+              '<div style="font-size:11.5px; opacity:.65; margin-top:3px; line-height:1.4;">' + escapeHtml(g.desc||"") + '</div>' +
+              '<div style="font-size:10.5px; opacity:.45; margin-top:5px;">' + formatMb(g.sizeMb||0) + '</div>' +
+              '<div data-gamebar="' + g.id + '" style="display:none; margin-top:8px;"><div class="progress-track" style="background:rgba(255,255,255,.15);"><div class="progress-fill" style="width:0%"></div></div></div>' +
+              (installed
+                ? '<div style="display:flex; gap:6px; margin-top:9px;">' +
+                    '<button class="btn btn-primary" data-play="' + g.id + '" style="padding:9px; font-size:12.5px;">▶ Грати</button>' +
+                    '<button class="btn btn-ghost" data-uninstall="' + g.id + '" style="padding:9px; font-size:12.5px; background:rgba(255,255,255,.08); color:#fff; border-color:rgba(255,255,255,.14); width:auto; flex:0;">🗑</button>' +
+                  '</div>'
+                : (isSoon
+                    ? '<button class="btn btn-ghost" disabled style="margin-top:9px; padding:9px; font-size:12.5px; opacity:.5; background:rgba(255,255,255,.06); color:#fff;">Скоро буде</button>'
+                    : '<button class="btn btn-primary" data-download="' + g.id + '" style="margin-top:9px; padding:9px; font-size:12.5px;"' + (enough ? '' : ' disabled') + '>' + (enough ? "⬇ Завантажити" : "Немає місця") + '</button>')) +
+            '</div>' +
+          '</div>';
+      });
+    }
+
+    var el = osPageShell(body, "ЮНР Ігри", html);
+
+    el.querySelectorAll("[data-download]").forEach(function(btn){
+      btn.addEventListener("click", async function(){
+        var gid = btn.getAttribute("data-download");
+        var g = games.filter(function(x){ return x.id === gid; })[0];
+        if(!g) return;
+        btn.disabled = true;
+        var bar = el.querySelector('[data-gamebar="' + gid + '"]');
+        var fill = bar.querySelector(".progress-fill");
+        bar.style.display = "block";
+        var pct = 0;
+        btn.textContent = "Завантаження… 0%";
+        var iv = setInterval(function(){
+          pct = Math.min(100, pct + Math.random()*20 + 8);
+          fill.style.width = pct + "%";
+          btn.textContent = "Завантаження… " + Math.floor(pct) + "%";
+          if(pct >= 100){
+            clearInterval(iv);
+            setTimeout(async function(){
+              await persistPhoneData(function(d2){
+                if(d2.installedGames.indexOf(g.id) === -1) d2.installedGames.push(g.id);
+              });
+              await refreshOsMeta();
+              showToast(g.name + " встановлено", "gold");
+              state.os.page = "unrgame";
+              renderOS();
+            }, 400);
+          }
+        }, 220);
+      });
+    });
+
+    el.querySelectorAll("[data-play]").forEach(function(btn){
+      btn.addEventListener("click", function(){
+        state.os.page = "game:" + btn.getAttribute("data-play");
+        renderOS();
+      });
+    });
+
+    el.querySelectorAll("[data-uninstall]").forEach(function(btn){
+      btn.addEventListener("click", async function(){
+        var gid = btn.getAttribute("data-uninstall");
+        var g = games.filter(function(x){ return x.id === gid; })[0];
+        if(!confirm('Видалити гру "' + (g ? g.name : "") + '"? Це звільнить пам’ять.')) return;
+        await persistPhoneData(function(d2){ d2.installedGames = d2.installedGames.filter(function(x){ return x !== gid; }); });
+        await refreshOsMeta();
+        showToast("Гру видалено");
+        state.os.page = "unrgame";
+        renderOS();
+      });
+    });
+  }
+
+  function renderOSGamePlay(body, gameId){
+    var g = (state.osGames || []).filter(function(x){ return x.id === gameId; })[0];
+    if(!g){ renderOSSoon(body, "Гра", "🎮"); return; }
+    var el = osPageShell(body, g.name,
+      '<iframe id="game-frame" sandbox="allow-scripts" style="width:100%; height:100%; border:0; display:block; background:#000;"></iframe>',
+      true, "unrgame");
+    el.querySelector("#game-frame").srcdoc = buildCustomAppDoc(g.code || "");
+  }
+
   function renderOSCustomApp(body, app){
+    if(app.mode === "code"){
+      var el = osPageShell(body, app.label,
+        '<iframe id="custom-app-frame" sandbox="allow-scripts" style="width:100%; height:100%; border:0; display:block;"></iframe>', true);
+      var frame = el.querySelector("#custom-app-frame");
+      frame.srcdoc = buildCustomAppDoc(app.content || "");
+      return;
+    }
     osPageShell(body, app.label,
       '<div style="text-align:center; padding:8px 0 20px;">' +
         '<div style="width:74px;height:74px;margin:0 auto;border-radius:20px;display:flex;align-items:center;justify-content:center;font-size:34px;background:' + (app.bg || "var(--brand-grad)") + ';">' + app.icon + '</div>' +
@@ -3124,6 +3340,7 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
     state.phonesOriginalIds = state.phones.map(function(p){ return p.id; }); // знімок для визначення видалених моделей при збереженні
     state.customApps = await getCustomApps();
     state.osUpdates = await getOsUpdates();
+    state.osGames = await getUnrGames();
 
     function shell(inner){
       container.innerHTML =
@@ -3131,6 +3348,7 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
           '<div class="mtab' + (state.adminTab==="goods"?" active":"") + '" data-atab="goods">📱 Товари</div>' +
           '<div class="mtab' + (state.adminTab==="apps"?" active":"") + '" data-atab="apps">🧩 Застосунки</div>' +
           '<div class="mtab' + (state.adminTab==="updates"?" active":"") + '" data-atab="updates">⬇️ Оновлення</div>' +
+          '<div class="mtab' + (state.adminTab==="games"?" active":"") + '" data-atab="games">🎮 Ігри</div>' +
           '<div class="mtab' + (state.adminTab==="misc"?" active":"") + '" data-atab="misc">📢 Інше</div>' +
         '</div><div id="atab-body" style="margin-top:16px;">' + inner + '</div>';
       container.querySelectorAll("[data-atab]").forEach(function(el){
@@ -3163,9 +3381,20 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
             '<input type="text" data-f="osVersion" value="' + escapeHtml(p.osVersion||"") + '" placeholder="Версія UNR OS">' +
           '</div>' +
           '<textarea data-f="note" placeholder="Опис / текст «скоро буде»">' + escapeHtml(p.note||"") + '</textarea>' +
+          '<div class="field-label" style="margin:12px 2px 6px;">🏷️ Знижка</div>' +
+          '<div class="admin-grid-2" style="margin-bottom:8px;">' +
+            '<input type="text" data-disc="percent" value="' + ((p.discount && p.discount.percent) || "") + '" placeholder="Відсоток, напр. 20" inputmode="numeric">' +
+            '<input type="text" data-disc="label" value="' + escapeHtml((p.discount && p.discount.label) || "") + '" placeholder="Текст на значку (необов’язково)">' +
+          '</div>' +
+          '<div class="info-card-sub" style="margin:-2px 0 10px;">' +
+            (activeDiscount(p)
+              ? 'Значок покаже "' + escapeHtml(activeDiscount(p).label) + '" на картці, ціна: ' + fmt(p.price) + ' → ' + fmt(discountedPrice(p))
+              : 'Залиште відсоток порожнім, щоб прибрати знижку') +
+          '</div>' +
           '<div class="field-label" style="margin:12px 2px 6px;">Застосунки на цьому телефоні</div>' +
+          '<div class="info-card-sub" style="margin:0 2px 8px;">«Налаштування» і «ЮНР Ігри» стоять на кожному телефоні завжди й тут не показані.</div>' +
           '<div class="admin-status-row">' +
-            allOsApps().map(function(a){
+            allOsApps().filter(function(a){ return FORCED_APPS.indexOf(a.id) === -1; }).map(function(a){
               var on = Array.isArray(p.apps) && p.apps.indexOf(a.id) !== -1;
               return '<button class="admin-mini-btn' + (on?" active":"") + '" data-app-id="' + a.id + '">' +
                 a.icon + ' ' + escapeHtml(a.label) + (isAppWorking(a.id) ? '' : ' <span style="opacity:.6;">(скоро)</span>') + '</button>';
@@ -3194,6 +3423,19 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
             if(f === "price") state.phones[idx].price = Math.max(0, parseFloat((inp.value||"0").replace(/[^\d.]/g,"")) || 0);
             else state.phones[idx][f] = inp.value;
           });
+        });
+        itemEl.querySelectorAll("[data-disc]").forEach(function(inp){
+          inp.addEventListener("input", function(){
+            if(!state.phones[idx].discount) state.phones[idx].discount = {percent:0, label:""};
+            var f = inp.getAttribute("data-disc");
+            if(f === "percent"){
+              var n = parseFloat((inp.value||"").replace(/[^\d.]/g,""));
+              state.phones[idx].discount.percent = isNaN(n) ? 0 : Math.max(0, Math.min(95, Math.round(n)));
+            } else {
+              state.phones[idx].discount.label = inp.value;
+            }
+          });
+          inp.addEventListener("blur", function(){ paintGoods(); }); // оновити прев'ю ціни, не заважаючи набору тексту
         });
         itemEl.querySelectorAll("[data-app-id]").forEach(function(b){
           b.addEventListener("click", function(){
@@ -3270,26 +3512,48 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
     // ---------- вкладка: власні застосунки ----------
     function paintApps(){
       var builtIn = BASE_OS_APPS.map(function(a){
-        return '<div class="os-row" style="border-bottom:1px solid var(--line);"><span class="k">' + a.icon + '  ' + a.label + '</span>' +
+        var forced = FORCED_APPS.indexOf(a.id) !== -1;
+        return '<div class="os-row" style="border-bottom:1px solid var(--line);"><span class="k">' + a.icon + '  ' + a.label + (forced ? ' <span style="opacity:.5;">· завжди на телефоні</span>' : '') + '</span>' +
           '<span class="v" style="color:' + (isAppWorking(a.id) ? "#30d158" : "var(--warn)") + ';">' + (isAppWorking(a.id) ? "працює" : "скоро") + '</span></div>';
       }).join("");
 
       var custom = state.customApps.map(function(a, idx){
+        var isCode = a.mode === "code";
+        var works = isCode ? !!(a.content && a.content.trim()) : !!(a.content && a.content.trim());
         return '<div class="admin-item" data-cidx="' + idx + '">' +
-          '<div class="admin-item-head"><div class="nm">' + a.icon + ' ' + escapeHtml(a.label) + '</div>' +
-            '<button class="admin-mini-btn danger" data-cdel="1">Видалити</button></div>' +
+          '<div class="admin-item-head">' +
+            '<div style="width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:15px;background:' + (a.bg||"var(--brand-grad)") + '; flex-shrink:0;">' + a.icon + '</div>' +
+            '<div class="nm">' + escapeHtml(a.label) + '</div>' +
+            '<button class="admin-mini-btn" data-cact="up">↑</button>' +
+            '<button class="admin-mini-btn" data-cact="down">↓</button>' +
+            '<button class="admin-mini-btn danger" data-cdel="1">Видалити</button>' +
+          '</div>' +
           '<div class="admin-grid-2" style="margin-bottom:8px;">' +
             '<input type="text" data-cf="label" value="' + escapeHtml(a.label) + '" placeholder="Назва застосунку">' +
             '<input type="text" data-cf="icon" value="' + escapeHtml(a.icon) + '" placeholder="Іконка (емодзі)" maxlength="4">' +
           '</div>' +
-          '<textarea data-cf="content" placeholder="Що показує застосунок (залиште порожнім = «Скоро буде»)">' + escapeHtml(a.content||"") + '</textarea>' +
+          '<div class="admin-grid-2" style="margin-bottom:8px;">' +
+            '<input type="text" data-cf="bg" value="' + escapeHtml(a.bg||"") + '" placeholder="Колір іконки (CSS, напр. #ff3d8a)">' +
+            '<div class="chip-row" style="margin:0;">' +
+              PRESET_APP_COLORS.map(function(c){ return '<div class="color-swatch" data-preset-bg="' + c + '" style="background:' + c + ';"></div>'; }).join("") +
+            '</div>' +
+          '</div>' +
+          '<div class="admin-status-row" style="margin-bottom:8px;">' +
+            '<button class="admin-mini-btn' + (!isCode?" active":"") + '" data-cmode="text">📝 Простий текст</button>' +
+            '<button class="admin-mini-btn' + (isCode?" active":"") + '" data-cmode="code">💻 Код (HTML/CSS/JS)</button>' +
+          '</div>' +
+          (isCode
+            ? '<textarea data-cf="content" placeholder="Вставте сюди готовий HTML-код застосунку (наприклад, від Gemini) — &lt;style&gt;…&lt;/style&gt;&lt;div&gt;…&lt;/div&gt;&lt;script&gt;…&lt;/script&gt;" style="min-height:150px; font-family:JetBrains Mono,monospace; font-size:12px;">' + escapeHtml(a.content||"") + '</textarea>' +
+              '<button class="admin-mini-btn" data-cprev="1" style="margin-top:8px;">▶ Попередній перегляд</button>' +
+              '<div data-cpreviewbox style="display:none; margin-top:10px; border-radius:14px; overflow:hidden; border:1px solid var(--line); height:260px;"></div>'
+            : '<textarea data-cf="content" placeholder="Текст, який побачить гравець (залиште порожнім = «Скоро буде»)">' + escapeHtml(a.content||"") + '</textarea>') +
           '<div style="font-size:11px; color:var(--text-2); margin-top:8px;">Статус: ' +
-            (a.content && a.content.trim() ? '<b style="color:var(--success);">працює</b>' : '<b style="color:var(--warn);">показує «Скоро буде»</b>') + '</div>' +
+            (works ? '<b style="color:var(--success);">працює</b>' : '<b style="color:var(--warn);">показує «Скоро буде»</b>') + '</div>' +
         '</div>';
       }).join("");
 
       var el = shell(
-        '<div class="info-card-sub" style="margin-bottom:12px;">Створюйте власні застосунки для UNR OS. Напишіть назву, іконку-емодзі й текст, який застосунок покаже. Якщо текст порожній — застосунок показуватиме «Скоро буде». Після збереження вмикайте їх окремим моделям у вкладці «Товари».</div>' +
+        '<div class="info-card-sub" style="margin-bottom:12px;">Створюйте власні застосунки. «Простий текст» — швидкий опис-заглушка. «Код» — вставте готовий HTML/CSS/JS (наприклад, написаний Gemini чи ChatGPT), і застосунок реально запрацює на телефоні, у власному ізольованому вікні. Після збереження вмикайте застосунок моделям у вкладці «Товари», або додайте його в оновлення, щоб він з’явився після встановлення.</div>' +
         '<div class="section-label" style="margin:0 0 8px;">Вбудовані</div>' + builtIn +
         '<div class="section-label" style="margin:20px 0 10px;">Ваші застосунки (' + state.customApps.length + ')</div>' +
         (custom || '<div class="empty-state" style="padding:20px 10px;">Ви ще не створили жодного застосунку</div>') +
@@ -3300,14 +3564,44 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
         var idx = parseInt(itemEl.getAttribute("data-cidx"), 10);
         itemEl.querySelectorAll("[data-cf]").forEach(function(inp){
           inp.addEventListener("input", function(){ state.customApps[idx][inp.getAttribute("data-cf")] = inp.value; });
+          inp.addEventListener("blur", function(){
+            if(inp.getAttribute("data-cf") === "label" || inp.getAttribute("data-cf") === "icon" || inp.getAttribute("data-cf") === "bg") paintApps();
+          });
+        });
+        itemEl.querySelectorAll("[data-preset-bg]").forEach(function(sw){
+          sw.addEventListener("click", function(){ state.customApps[idx].bg = sw.getAttribute("data-preset-bg"); paintApps(); });
+        });
+        itemEl.querySelectorAll("[data-cmode]").forEach(function(b){
+          b.addEventListener("click", function(){ state.customApps[idx].mode = b.getAttribute("data-cmode"); paintApps(); });
+        });
+        var prevBtn = itemEl.querySelector("[data-cprev]");
+        if(prevBtn){
+          prevBtn.addEventListener("click", function(){
+            var box = itemEl.querySelector("[data-cpreviewbox]");
+            var showing = box.style.display !== "none";
+            if(showing){ box.style.display = "none"; box.innerHTML = ""; prevBtn.textContent = "▶ Попередній перегляд"; return; }
+            box.style.display = "block"; prevBtn.textContent = "▲ Сховати перегляд";
+            var frame = document.createElement("iframe");
+            frame.sandbox = "allow-scripts";
+            frame.style.cssText = "width:100%; height:100%; border:0; background:#0a0a10;";
+            frame.srcdoc = buildCustomAppDoc(state.customApps[idx].content || "");
+            box.innerHTML = "";
+            box.appendChild(frame);
+          });
+        }
+        itemEl.querySelector('[data-cact="up"]').addEventListener("click", function(){
+          if(idx>0){ var t=state.customApps[idx-1]; state.customApps[idx-1]=state.customApps[idx]; state.customApps[idx]=t; paintApps(); }
+        });
+        itemEl.querySelector('[data-cact="down"]').addEventListener("click", function(){
+          if(idx<state.customApps.length-1){ var t=state.customApps[idx+1]; state.customApps[idx+1]=state.customApps[idx]; state.customApps[idx]=t; paintApps(); }
         });
         itemEl.querySelector("[data-cdel]").addEventListener("click", function(){ state.customApps.splice(idx,1); paintApps(); });
       });
 
       el.querySelector("#app-add").addEventListener("click", function(){
         state.customApps.push({
-          id: "app-" + uid(), label: "Новий застосунок", icon: "✨",
-          bg: "linear-gradient(145deg,#8a4dff,#ff3d8a)", content: "", custom: true
+          id: "app-" + uid(), label: "Новий застосунок", icon: "✨", mode: "text",
+          bg: PRESET_APP_COLORS[state.customApps.length % PRESET_APP_COLORS.length], content: "", custom: true
         });
         paintApps();
       });
@@ -3317,6 +3611,8 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
         state.customApps.forEach(function(a){
           if(!a.label || !a.label.trim()) a.label = "Застосунок";
           if(!a.icon || !a.icon.trim()) a.icon = "✨";
+          if(!a.bg) a.bg = "var(--brand-grad)";
+          if(a.mode !== "code") a.mode = "text";
           a.custom = true;
         });
         btn.disabled = true; label.innerHTML = '<span class="spinner"></span>';
@@ -3331,6 +3627,8 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
     function paintUpdates(){
       var rows = state.osUpdates.map(function(u, idx){
         var targets = Array.isArray(u.forPhones) ? u.forPhones : [];
+        var addApps = Array.isArray(u.addApps) ? u.addApps : [];
+        var availableToAdd = state.customApps.filter(function(a){ return a.content && a.content.trim(); });
         return '<div class="admin-item" data-uidx="' + idx + '">' +
           '<div class="admin-item-head"><div class="nm">UNR OS ' + escapeHtml(u.version) + '</div>' +
             '<button class="admin-mini-btn danger" data-udel="1">Видалити</button></div>' +
@@ -3338,7 +3636,7 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
             '<input type="text" data-uf="version" value="' + escapeHtml(u.version) + '" placeholder="Версія (напр. 2.0.0)">' +
             '<input type="text" data-uf="sizeGb" value="' + (Math.round((u.sizeMb||0)/1024*100)/100) + '" placeholder="Розмір, ГБ" inputmode="decimal">' +
           '</div>' +
-          '<textarea data-uf="changelog" placeholder="Що нового у цьому оновленні…">' + escapeHtml(u.changelog||"") + '</textarea>' +
+          '<textarea data-uf="changelog" placeholder="Що нового у цьому оновленні… (список функцій, виправлень тощо)">' + escapeHtml(u.changelog||"") + '</textarea>' +
           '<div class="field-label" style="margin:12px 2px 6px;">Для яких моделей (нічого не обрано = для всіх)</div>' +
           '<div class="admin-status-row">' +
             state.phones.map(function(ph){
@@ -3346,12 +3644,20 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
               return '<button class="admin-mini-btn' + (on?" active":"") + '" data-utarget="' + ph.id + '">' + escapeHtml(ph.name) + '</button>';
             }).join("") +
           '</div>' +
+          '<div class="field-label" style="margin:12px 2px 6px;">🆕 Розблокувати нові застосунки цим оновленням</div>' +
+          (availableToAdd.length
+            ? '<div class="admin-status-row">' +
+                availableToAdd.map(function(a){
+                  var on = addApps.indexOf(a.id) !== -1;
+                  return '<button class="admin-mini-btn' + (on?" active":"") + '" data-uapp="' + a.id + '">' + a.icon + ' ' + escapeHtml(a.label) + '</button>';
+                }).join("") + '</div>'
+            : '<div class="info-card-sub" style="margin:0;">Немає готових застосунків із кодом/текстом — створіть їх у вкладці «Застосунки», тоді зможете додати сюди.</div>') +
           '<div style="font-size:11px; color:var(--text-2); margin-top:8px;">Займе на телефоні: <b style="color:var(--text-0);">' + formatMb(u.sizeMb||0) + '</b></div>' +
         '</div>';
       }).join("");
 
       var el = shell(
-        '<div class="info-card-sub" style="margin-bottom:12px;">Випускайте оновлення UNR OS. Вкажіть версію, скільки пам’яті воно займе на телефоні, і напишіть, що нового. Гравці побачать його в Налаштуваннях → Оновлення системи й зможуть завантажити, якщо вистачає місця.</div>' +
+        '<div class="info-card-sub" style="margin-bottom:12px;">Випускайте оновлення UNR OS. Вкажіть версію, скільки пам’яті воно займе, що нового напишіть у списку змін — і, якщо хочете, підв’яжіть нові застосунки, які з’являться на телефоні гравця тільки після встановлення цього оновлення. Гравці побачать його в Налаштуваннях → Оновлення системи.</div>' +
         (rows || '<div class="empty-state" style="padding:20px 10px;">Оновлень ще немає</div>') +
         '<button class="btn btn-ghost" id="upd-add">+ Створити оновлення</button>' +
         '<button class="btn btn-primary" id="upd-save" style="margin-top:10px;"><span id="upd-save-label">Опублікувати оновлення</span></button>');
@@ -3377,6 +3683,16 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
             paintUpdates();
           });
         });
+        itemEl.querySelectorAll("[data-uapp]").forEach(function(b){
+          b.addEventListener("click", function(){
+            var id = b.getAttribute("data-uapp");
+            var arr = Array.isArray(state.osUpdates[idx].addApps) ? state.osUpdates[idx].addApps.slice() : [];
+            var at = arr.indexOf(id);
+            if(at === -1) arr.push(id); else arr.splice(at, 1);
+            state.osUpdates[idx].addApps = arr;
+            paintUpdates();
+          });
+        });
         itemEl.querySelector("[data-udel]").addEventListener("click", function(){ state.osUpdates.splice(idx,1); paintUpdates(); });
       });
 
@@ -3384,7 +3700,7 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
         state.osUpdates.push({
           id: "upd-" + uid(), version: "2.0.0", sizeMb: 2048,
           changelog: "• Нова головна сторінка\n• Прискорено роботу застосунків\n• Виправлено помилки",
-          forPhones: [], createdAt: Date.now()
+          forPhones: [], addApps: [], createdAt: Date.now()
         });
         paintUpdates();
       });
@@ -3396,6 +3712,117 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
         var ok = await saveOsUpdates(state.osUpdates);
         btn.disabled = false; label.textContent = "Опублікувати оновлення";
         showToast(ok ? "Оновлення опубліковано для гравців" : "Не вдалося зберегти", ok ? "gold" : "error");
+      });
+    }
+
+    // ---------- вкладка: ЮНР Ігри ----------
+    function paintGames(){
+      var rows = state.osGames.map(function(g, idx){
+        var isCode = true; // ігри завжди пишуться кодом
+        return '<div class="admin-item" data-gidx="' + idx + '">' +
+          '<div class="admin-item-head">' +
+            '<div style="width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:15px;background:' + (g.bg||"linear-gradient(145deg,#ff3d8a,#8a4dff)") + '; flex-shrink:0;">' + (g.icon||"🎮") + '</div>' +
+            '<div class="nm">' + escapeHtml(g.name) + '</div>' +
+            '<button class="admin-mini-btn" data-gact="up">↑</button>' +
+            '<button class="admin-mini-btn" data-gact="down">↓</button>' +
+            '<button class="admin-mini-btn danger" data-gdel="1">Видалити</button>' +
+          '</div>' +
+          '<div class="admin-grid-2" style="margin-bottom:8px;">' +
+            '<input type="text" data-gf="name" value="' + escapeHtml(g.name) + '" placeholder="Назва гри">' +
+            '<input type="text" data-gf="icon" value="' + escapeHtml(g.icon||"") + '" placeholder="Іконка (емодзі)" maxlength="4">' +
+          '</div>' +
+          '<div class="admin-grid-2" style="margin-bottom:8px;">' +
+            '<input type="text" data-gf="sizeGb" value="' + (Math.round((g.sizeMb||0)/1024*100)/100) + '" placeholder="Розмір, ГБ" inputmode="decimal">' +
+            '<div class="chip-row" style="margin:0;">' +
+              PRESET_APP_COLORS.map(function(c){ return '<div class="color-swatch" data-gpreset="' + c + '" style="background:' + c + ';"></div>'; }).join("") +
+            '</div>' +
+          '</div>' +
+          '<input type="text" data-gf="desc" value="' + escapeHtml(g.desc||"") + '" placeholder="Короткий опис гри" style="margin-bottom:8px;">' +
+          '<textarea data-gf="code" placeholder="Вставте сюди готовий код гри (HTML/CSS/JS) — наприклад, написаний Gemini чи ChatGPT" style="min-height:160px; font-family:JetBrains Mono,monospace; font-size:12px;">' + escapeHtml(g.code||"") + '</textarea>' +
+          '<button class="admin-mini-btn" data-gprev="1" style="margin-top:8px;">▶ Попередній перегляд</button>' +
+          '<div data-gpreviewbox style="display:none; margin-top:10px; border-radius:14px; overflow:hidden; border:1px solid var(--line); height:280px;"></div>' +
+          '<div class="field-label" style="margin:12px 2px 6px;">Статус у ЮНР Іграх</div>' +
+          '<div class="admin-status-row">' +
+            ['available','soon','hidden'].map(function(s){
+              var lbl = s === "available" ? "Доступна" : (s === "soon" ? "Скоро буде" : "Прихована");
+              return '<button class="admin-mini-btn' + (g.status===s?" active":"") + '" data-gstatus="' + s + '">' + lbl + '</button>';
+            }).join("") +
+          '</div>' +
+        '</div>';
+      }).join("");
+
+      var el = shell(
+        '<div class="info-card-sub" style="margin-bottom:12px;">ЮНР Ігри — вбудований застосунок, який стоїть на кожному телефоні й не можна видалити. Тут ви створюєте ігри: назва, іконка, розмір у ГБ (стільки пам’яті займе на телефоні гравця) і код гри. Гравець бачить гру в застосунку «ЮНР Ігри», тисне «Завантажити» — і пам’ять телефону витрачається насправді, як з оновленнями.</div>' +
+        (rows || '<div class="empty-state" style="padding:20px 10px;">Ігор ще немає</div>') +
+        '<button class="btn btn-ghost" id="game-add">+ Створити гру</button>' +
+        '<button class="btn btn-primary" id="game-save" style="margin-top:10px;"><span id="game-save-label">Опублікувати ігри</span></button>');
+
+      el.querySelectorAll(".admin-item").forEach(function(itemEl){
+        var idx = parseInt(itemEl.getAttribute("data-gidx"), 10);
+        itemEl.querySelectorAll("[data-gf]").forEach(function(inp){
+          inp.addEventListener("input", function(){
+            var f = inp.getAttribute("data-gf");
+            if(f === "sizeGb"){
+              var gb = parseFloat((inp.value||"0").replace(",", ".").replace(/[^\d.]/g,"")) || 0;
+              state.osGames[idx].sizeMb = Math.round(gb * 1024);
+            } else state.osGames[idx][f] = inp.value;
+          });
+          inp.addEventListener("blur", function(){
+            var f = inp.getAttribute("data-gf");
+            if(f === "name" || f === "icon") paintGames();
+          });
+        });
+        itemEl.querySelectorAll("[data-gpreset]").forEach(function(sw){
+          sw.addEventListener("click", function(){ state.osGames[idx].bg = sw.getAttribute("data-gpreset"); paintGames(); });
+        });
+        itemEl.querySelectorAll("[data-gstatus]").forEach(function(b){
+          b.addEventListener("click", function(){ state.osGames[idx].status = b.getAttribute("data-gstatus"); paintGames(); });
+        });
+        var prevBtn = itemEl.querySelector("[data-gprev]");
+        if(prevBtn){
+          prevBtn.addEventListener("click", function(){
+            var box = itemEl.querySelector("[data-gpreviewbox]");
+            var showing = box.style.display !== "none";
+            if(showing){ box.style.display = "none"; box.innerHTML = ""; prevBtn.textContent = "▶ Попередній перегляд"; return; }
+            box.style.display = "block"; prevBtn.textContent = "▲ Сховати перегляд";
+            var frame = document.createElement("iframe");
+            frame.sandbox = "allow-scripts";
+            frame.style.cssText = "width:100%; height:100%; border:0; background:#0a0a10;";
+            frame.srcdoc = buildCustomAppDoc(state.osGames[idx].code || "");
+            box.innerHTML = "";
+            box.appendChild(frame);
+          });
+        }
+        itemEl.querySelector('[data-gact="up"]').addEventListener("click", function(){
+          if(idx>0){ var t=state.osGames[idx-1]; state.osGames[idx-1]=state.osGames[idx]; state.osGames[idx]=t; paintGames(); }
+        });
+        itemEl.querySelector('[data-gact="down"]').addEventListener("click", function(){
+          if(idx<state.osGames.length-1){ var t=state.osGames[idx+1]; state.osGames[idx+1]=state.osGames[idx]; state.osGames[idx]=t; paintGames(); }
+        });
+        itemEl.querySelector("[data-gdel]").addEventListener("click", function(){
+          if(!confirm('Видалити гру "' + state.osGames[idx].name + '"? Вона зникне і з телефонів гравців, які вже її завантажили.')) return;
+          state.osGames.splice(idx,1); paintGames();
+        });
+      });
+
+      el.querySelector("#game-add").addEventListener("click", function(){
+        state.osGames.push({
+          id: "game-" + uid(), name: "Нова гра", icon: "🎮",
+          bg: PRESET_APP_COLORS[state.osGames.length % PRESET_APP_COLORS.length],
+          desc: "", sizeMb: 512, code: "", status: "available"
+        });
+        paintGames();
+      });
+
+      el.querySelector("#game-save").addEventListener("click", async function(){
+        var btn = el.querySelector("#game-save"), label = el.querySelector("#game-save-label");
+        var bad = state.osGames.filter(function(g){ return !g.name || !g.name.trim(); });
+        if(bad.length){ showToast("У всіх ігор має бути назва", "error"); return; }
+        state.osGames.forEach(function(g){ if(!g.icon) g.icon = "🎮"; if(!g.bg) g.bg = "linear-gradient(145deg,#ff3d8a,#8a4dff)"; });
+        btn.disabled = true; label.innerHTML = '<span class="spinner"></span>';
+        var ok = await saveUnrGames(state.osGames);
+        btn.disabled = false; label.textContent = "Опублікувати ігри";
+        showToast(ok ? "Ігри опубліковано для всіх гравців" : "Не вдалося зберегти", ok ? "gold" : "error");
       });
     }
 
@@ -3429,6 +3856,7 @@ var PHONE_MODEL_JSON = "{\"asset\":{\"version\":\"2.0\",\"generator\":\"THREE.GL
       if(state.adminTab === "goods") paintGoods();
       else if(state.adminTab === "apps") paintApps();
       else if(state.adminTab === "updates") paintUpdates();
+      else if(state.adminTab === "games") paintGames();
       else paintMisc();
     }
     paint();
