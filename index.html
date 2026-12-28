@@ -704,6 +704,156 @@
   body.ui3d .tx-list > *{border-radius:16px; background:linear-gradient(#1b2446,#121933); box-shadow:0 4px 0 #0b1022, 0 8px 14px rgba(0,0,0,.4); margin-bottom:10px; padding-left:10px; padding-right:10px;}
   body.ui3d .tabbar{box-shadow:0 6px 0 #0b1022, 0 16px 30px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.18);}
   body.ui3d .tab-btn.active{box-shadow:0 4px 0 #8d96ad; transform:translateY(-3px);}
+
+  /* ================= РІДКЕ СКЛО ================= */
+  :root{
+    --bg-0:#0a0d24; --bg-1:rgba(255,255,255,.08); --bg-2:rgba(255,255,255,.10); --bg-2-hover:rgba(255,255,255,.17);
+    --line:rgba(255,255,255,.18); --text-0:#fff; --text-1:#d3d8f5; --text-2:#a9b0da;
+    --glass:linear-gradient(140deg,rgba(255,255,255,.17),rgba(255,255,255,.05) 45%,rgba(255,255,255,.09));
+    --glass-blur:blur(22px) saturate(170%);
+    --glass-edge:inset 0 1px 0 rgba(255,255,255,.45), inset 0 -1px 0 rgba(255,255,255,.08), 0 18px 40px rgba(3,5,25,.45);
+  }
+  body{background:#0a0d24;}
+  body::before{content:""; position:fixed; inset:-20%; z-index:-2; pointer-events:none;
+    background:radial-gradient(32% 26% at 22% 24%,#2f6bff 0%,transparent 70%), radial-gradient(30% 24% at 82% 30%,#e5298f 0%,transparent 70%),
+      radial-gradient(34% 28% at 30% 70%,#12b394 0%,transparent 70%), radial-gradient(28% 24% at 78% 78%,#ff7a3d 0%,transparent 70%), #0a0d24;
+    animation:aurora 18s ease-in-out infinite alternate;}
+  @keyframes aurora{from{transform:translate3d(-4%,-3%,0) scale(1);} to{transform:translate3d(5%,4%,0) scale(1.12);}}
+  @media (prefers-reduced-motion:reduce){ body::before{animation:none;} }
+  #app, body #app{background:transparent;}
+
+  .balance-block, .info-card, .modal, .tabbar, .prod-card, .tx-list, .card3d-tools button, .actions-row, .rate-chart, .announce-ticker,
+  .logout-btn, .level-pill, .market-tabs, .toast{
+    background:var(--glass); border:1px solid rgba(255,255,255,.16); box-shadow:var(--glass-edge);
+    -webkit-backdrop-filter:var(--glass-blur); backdrop-filter:var(--glass-blur);}
+  .modal{background:linear-gradient(160deg,rgba(62,70,130,.78),rgba(18,22,54,.86)); border-radius:34px 34px 0 0;}
+  .overlay{background:rgba(6,8,28,.35); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);}
+
+  /* баланс великий і по центру */
+  .balance-block{text-align:center; border-radius:34px; padding:24px 20px 20px;}
+  .balance-label{justify-content:center;}
+  .balance-amount{justify-content:center; font-size:46px; letter-spacing:-.04em; text-shadow:0 6px 30px rgba(120,160,255,.55);}
+  .balance-amount .cur{font-size:20px;}
+
+  .actions-row{margin-top:18px; padding:18px 8px; border-radius:34px;}
+  .icon-wrap.icon-img{filter:drop-shadow(0 8px 12px rgba(0,0,0,.35));}
+  .section-label{letter-spacing:.04em; text-transform:none; font-size:16px; color:#fff;}
+  .tx-list{border-radius:30px; padding:6px 12px; overflow:hidden;}
+  .info-card, .rate-chart{border-radius:30px;}
+  .ny-card, .claw-banner{border-radius:30px; border:1px solid rgba(255,255,255,.25); box-shadow:var(--glass-edge);
+    -webkit-backdrop-filter:var(--glass-blur); backdrop-filter:var(--glass-blur);}
+  .ny-card{background:linear-gradient(120deg,rgba(229,41,74,.55),rgba(18,179,120,.42));}
+  .claw-banner{background:linear-gradient(120deg,rgba(124,92,255,.55),rgba(47,107,255,.35));}
+
+  .market-tabs{border-radius:999px; padding:4px;}
+  .btn{border-radius:999px;}
+  .btn-primary, .btn-gold{box-shadow:inset 0 1px 0 rgba(255,255,255,.55), 0 10px 26px rgba(229,41,74,.35);}
+  .btn-ghost, .amount-chip, .mtab, .close-x{background:var(--glass); border:1px solid rgba(255,255,255,.2); border-radius:999px; box-shadow:inset 0 1px 0 rgba(255,255,255,.3);}
+  .mtab.active{background:#fff; color:#141a3c;}
+  input[type=text], input[type=password]{background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.22); border-radius:20px; color:#fff;}
+  input::placeholder{color:#aeb4dc;}
+  .card3d-tools button{border-radius:999px; color:#fff;}
+  .logout-btn, .level-pill{border-radius:999px;}
+
+  .tabbar{border-radius:999px; padding-left:8px; padding-right:8px;}
+  .tab-btn{border-radius:999px;}
+  .tab-btn.active{background:linear-gradient(160deg,rgba(255,255,255,.42),rgba(255,255,255,.16)); color:#fff; box-shadow:inset 0 1px 0 rgba(255,255,255,.7), 0 6px 18px rgba(0,0,0,.25);}
+
+  #screen-email{justify-content:center;}
+  #screen-email .hero-mark{box-shadow:var(--glass-edge);}
+  @media (min-width:900px){
+    .tabbar{border-radius:0; background:rgba(255,255,255,.07);}
+    .tab-btn{border-radius:18px;}
+    .tx-list, .actions-row{padding-left:20px; padding-right:20px;}
+  }
+
+  /* разом із 3D-інтерфейсом: скляний обʼєм замість темних граней */
+  body.ui3d .balance-block, body.ui3d .info-card, body.ui3d .ny-card, body.ui3d .claw-banner{
+    border-top:1px solid rgba(255,255,255,.5);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.45), 0 5px 0 rgba(255,255,255,.10), 0 22px 34px rgba(3,5,25,.5);}
+  body.ui3d .icon-wrap.icon-img{box-shadow:0 5px 0 rgba(255,255,255,.16), 0 14px 20px rgba(3,5,25,.5);}
+  body.ui3d .tx-list > *{background:none; box-shadow:none; margin-bottom:0;}
+  body.ui3d .tab-btn.active{box-shadow:inset 0 1px 0 rgba(255,255,255,.7), 0 4px 0 rgba(255,255,255,.2);}
+
+  /* ================= ВАУ ================= */
+  #fireworks{position:fixed; inset:0; z-index:210; pointer-events:none;}
+  .wow-hero{position:relative; margin:0 -20px; padding:0 20px 74px; overflow:hidden; border-radius:0 0 44px 44px; isolation:isolate; flex-shrink:0;
+    box-shadow:0 26px 50px rgba(2,4,20,.55);}
+  .wow-hero > .scene, .wow-hero > .polar, .wow-hero > .sleigh{position:absolute; pointer-events:none;}
+  .scene{position:absolute; inset:0; z-index:-3;}
+  .scene svg{position:absolute; inset:0; width:100%; height:100%; display:block;}
+  .polar{inset:0; z-index:-2; overflow:hidden; mix-blend-mode:screen;}
+  .polar i{position:absolute; top:-12%; width:55%; height:70%; filter:blur(28px); opacity:.6; border-radius:50%;
+    background:linear-gradient(180deg,transparent,#3dffb0 45%,#31c4ff 70%,transparent); animation:polar 9s ease-in-out infinite alternate;}
+  .polar i:nth-child(1){left:-10%;} .polar i:nth-child(2){left:30%; animation-delay:-3s; background:linear-gradient(180deg,transparent,#b65cff 45%,#ff4fa3 70%,transparent); opacity:.45;}
+  .polar i:nth-child(3){left:62%; animation-delay:-6s;}
+  @keyframes polar{from{transform:translateX(-12%) skewX(-18deg) scaleY(.8);} to{transform:translateX(18%) skewX(14deg) scaleY(1.2);}}
+  .sleigh{top:58px; left:0; z-index:-1; display:flex; gap:2px; font-size:22px; white-space:nowrap; animation:fly-sleigh 13s linear infinite; will-change:transform;}
+  .sleigh em{font-style:normal; font-size:13px; opacity:.85; align-self:center;}
+  @keyframes fly-sleigh{0%{transform:translate(110vw,20px) rotate(3deg);} 50%{transform:translate(30vw,-16px) rotate(-2deg);} 100%{transform:translate(-240px,6px) rotate(2deg);}}
+
+  .wow-hero .topbar{position:relative; z-index:2;}
+  body .wow-hero .balance-block, body.ui3d .wow-hero .balance-block{background:none; border:none; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none; padding:30px 0 6px; margin-bottom:0;}
+  .wow-hero .balance-amount{font-size:58px; font-weight:900; line-height:1.1;}
+  .wow-hero #balance-num{background:linear-gradient(100deg,#fff 20%,#ffe29a 38%,#ff9ecb 50%,#9ee8ff 62%,#fff 80%); background-size:250% 100%;
+    -webkit-background-clip:text; background-clip:text; color:transparent; animation:shimmer 4.5s linear infinite;}
+  @keyframes shimmer{to{background-position:-250% 0;}}
+  .wow-hero .balance-amount{text-shadow:none; filter:drop-shadow(0 8px 24px rgba(0,0,30,.55));}
+  .wow-hero .balance-label, .wow-hero .balance-block div{color:#eef4ff; text-shadow:0 2px 8px rgba(0,0,30,.7);}
+  .wow-hero .balance-amount, .wow-hero #balance-num{text-shadow:none;}
+  .wow-hero .card3d-col{position:relative; margin-top:14px; animation:hover-card 5s ease-in-out infinite;}
+  .wow-hero .card3d-col::before{content:""; position:absolute; left:4%; right:4%; top:6%; height:62%; z-index:-1; border-radius:40px; filter:blur(36px);
+    background:conic-gradient(from 0deg,#ff4f8b,#ffc24f,#4fffc0,#4fb8ff,#b65cff,#ff4f8b); opacity:.65; animation:glow-hue 7s linear infinite;}
+  @keyframes hover-card{50%{transform:translateY(-9px);}}
+  @keyframes glow-hue{to{filter:blur(36px) hue-rotate(360deg);}}
+
+  /* великі кольорові плитки */
+  .actions-row, body .actions-row{display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:12px; margin-top:-42px; padding:0; position:relative; z-index:3;
+    background:none; border:none; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none;}
+  .actions-row .action-btn{grid-column:span 2; width:auto; min-height:122px; justify-content:center; gap:8px; padding:12px 6px; border-radius:28px; overflow:hidden; position:relative;
+    background:linear-gradient(150deg,var(--a),var(--b)); border:1px solid rgba(255,255,255,.35);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.55), 0 14px 28px rgba(2,4,20,.45);}
+  .actions-row .action-btn::after{content:""; position:absolute; top:-60%; left:-70%; width:45%; height:220%; transform:rotate(22deg); pointer-events:none;
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent); animation:shine 5s ease-in-out infinite;}
+  @keyframes shine{0%,60%{left:-70%;} 90%,100%{left:150%;}}
+  .actions-row .action-btn span{font-size:13px; font-weight:800; color:#fff; text-shadow:0 2px 6px rgba(0,0,0,.45);}
+  #shake-open-btn, #transfer-open-btn, #topup-open-btn, #admin-open-btn{grid-column:span 3;}
+  #shake-open-btn{order:1; --a:#ff4d6d; --b:#ff9a3d;}
+  #transfer-open-btn{order:2; --a:#5b6cff; --b:#8f3dff;}
+  #jars-open-btn{order:3; --a:#0fbf8f; --b:#0a7ea8;}
+  #loan-quick-btn{order:4; --a:#2f8bff; --b:#2a48c9;}
+  #market-quick-btn{order:5; --a:#e0459b; --b:#8d2bb8;}
+  #topup-open-btn{order:6; --a:#f0a020; --b:#d85b16;}
+  #admin-open-btn{order:7; --a:#4a5578; --b:#232b48;}
+  .actions-row .icon-wrap.icon-img{width:70px; height:70px; box-shadow:none; background:none; filter:drop-shadow(0 10px 10px rgba(0,0,0,.4)); animation:bob 3.6s ease-in-out infinite;}
+  body.ui3d .actions-row .icon-wrap.icon-img, body.ui3d .actions-row .icon-img.festive{box-shadow:none;}
+  .actions-row .action-btn:nth-child(2n) .icon-wrap{animation-delay:-1.8s;}
+  #shake-open-btn .icon-wrap, #transfer-open-btn .icon-wrap{width:92px; height:92px;}
+  @keyframes bob{50%{translate:0 -6px;}}
+
+  #screen-email{position:relative;}
+  .login-sky{position:absolute; inset:0 -20px; z-index:-1; overflow:hidden;}
+  .login-sky::after{content:""; position:absolute; inset:0; background:linear-gradient(transparent 35%,rgba(8,12,36,.82) 68%);}
+  #screen-email .title{font-size:40px; line-height:1.08; font-weight:900;}
+
+  .screen.enter > *{animation:rise .65s cubic-bezier(.2,.9,.25,1.15) backwards;}
+  .screen.enter > :nth-child(2){animation-delay:.07s;} .screen.enter > :nth-child(3){animation-delay:.14s;}
+  .screen.enter > :nth-child(4){animation-delay:.21s;} .screen.enter > :nth-child(n+5){animation-delay:.28s;}
+  .screen.enter > .login-sky{animation:none;}
+  @keyframes rise{from{opacity:0; translate:0 34px; scale:.95;}}
+
+  @media (min-width:900px){
+    .wow-hero{margin:0 auto; border-radius:40px; padding:0 28px 80px;}
+    .wow-hero .balance-block{align-self:center;}
+    .actions-row, body .actions-row{padding:0 24px; grid-template-columns:repeat(12,minmax(0,1fr));}
+    .actions-row .action-btn{grid-column:span 2; min-height:150px;}
+    #shake-open-btn, #transfer-open-btn{grid-column:span 3;}
+    #topup-open-btn, #admin-open-btn{grid-column:span 3;}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .polar i, .sleigh, .wow-hero .card3d-col, .wow-hero .card3d-col::before, .wow-hero #balance-num, .actions-row .action-btn::after, .actions-row .icon-wrap.icon-img, .screen.enter > *{animation:none;}
+    .sleigh{display:none;}
+  }
 </style>
 </head>
 <body>
@@ -1245,8 +1395,10 @@
   // ---------- email screen ----------
   function renderEmailScreen(){
     var wrap = document.createElement("div");
-    wrap.className = "screen"; wrap.id = "screen-email";
+    wrap.className = "screen enter"; wrap.id = "screen-email";
+    lastView = "";
     wrap.innerHTML =
+      '<div class="login-sky">' + skyHtml() + '</div>' +
       '<div class="hero-mark">' + ICONS.logoMark + '</div>' +
       '<div><h1 class="title">Вітаємо у грі</h1>' +
       '<p class="subtitle">Введіть будь-який email, щоб створити ігровий профіль з демо-карткою ' + APP_NAME + '. Це не справжній банк — усі гроші тут віртуальні, лише для гри.</p></div>' +
@@ -1584,6 +1736,7 @@
       '<div class="section-label"><span>Останні операції</span></div>' +
       '<div class="tx-list" id="tx-list"></div>';
     wrap.appendChild(rest);
+    decorate(wrap);
 
     setTimeout(function(){ if(balanceHidden()) wrap.querySelector("#balance-num").textContent = "••••••"; else animateBalance(wrap.querySelector("#balance-num"), user.balance); }, 80);
 
@@ -3695,6 +3848,7 @@
     if(old) old.remove();
     var keys = "";
     for(var r=0;r<3;r++) for(var c=0;c<3;c++) keys += '<rect x="' + (70+c*30) + '" y="' + (232+r*22) + '" width="20" height="13" rx="4" fill="#fff" opacity=".85"/>';
+    setTimeout(function(){ firework(innerWidth*.25, innerHeight*.2); firework(innerWidth*.75, innerHeight*.24); }, 800);
     var el = document.createElement("div");
     el.id = "pay-anim";
     el.setAttribute("role", "status");
@@ -3755,6 +3909,68 @@
   }
   if(window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission !== "function") window.addEventListener("deviceorientation", onDeviceTilt);
   applyUi3d();
+
+  var sceneCache = "";
+  function sceneHtml(){
+    if(sceneCache) return sceneCache;
+    var r = rng(31), far = "", near = "", i, x;
+    for(i = 0; i < 46; i++) far += spruce(r1(i * 36 + r() * 24 - 10), 742 + r() * 18, 40 + r() * 62, "#1b5163", "#103b4c", "#9fc3d1");
+    for(i = 0; i < 15; i++){ x = i < 8 ? i * 62 - 20 : 1150 + (i - 8) * 74; near += spruce(r1(x + r() * 22), 850, (i < 8 ? 300 - i * 24 : 130 + (i - 8) * 26) * (.8 + r() * .35), "#11454d", "#092e38", "#dcebf1"); }
+    return sceneCache = '<div class="scene"><svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="sk" x2="0" y2="1"><stop stop-color="#07162a"/><stop offset=".55" stop-color="#143c5a"/><stop offset=".85" stop-color="#3f7c92"/></linearGradient><linearGradient id="gr" x2="0" y2="1"><stop stop-color="#a9c8d6"/><stop offset=".55" stop-color="#e4edf1"/></linearGradient></defs><path fill="url(#sk)" d="M0 0h1600v900H0z"/>' +
+      stars(12, 1600, 560, 210) + ridge(5, 1600, 900, 600, 150, 9, "#285f79") + ridge(14, 1600, 900, 680, 100, 11, "#194d66") + far + '<path fill="#7ba6b8" d="M-20 748Q300 700 700 742T1620 726V900H-20Z"/>' + hut(420, 700, .9) + hut(1080, 694, 1) + hut(1200, 716, .7) + near +
+      '<path fill="url(#gr)" d="M-20 826Q260 776 620 824T1200 812T1620 822V910H-20Z"/></svg></div>';
+  }
+  // ================= ВАУ-СЦЕНА =================
+  function skyHtml(){
+    return sceneHtml() + '<div class="polar"><i></i><i></i><i></i></div>' +
+      '<div class="sleigh" aria-hidden="true"><span>🦌</span><span>🦌</span><span>🦌</span><span>🛷</span><span>🎅</span><em>✨✨✨</em></div>';
+  }
+  var lastView = "";
+  function decorate(wrap){
+    var view = state.tab, hero = document.createElement("div");
+    if(view !== lastView){ wrap.classList.add("enter"); lastView = view; setTimeout(launchShow, 500); }
+    hero.className = "wow-hero";
+    hero.innerHTML = skyHtml();
+    var top = wrap.querySelector(".topbar"), grid = wrap.querySelector(".top-grid");
+    if(top) hero.appendChild(top);
+    if(grid) hero.appendChild(grid);
+    wrap.insertBefore(hero, wrap.firstChild);
+    hero.addEventListener("click", function(e){ if(!e.target.closest("button, .c3d, .balance-block")) firework(e.clientX, e.clientY); });
+  }
+
+  // ---------- салют ----------
+  var fw = null, sparks = [], fwRunning = false;
+  function firework(x, y){
+    if(calmMotion()) return;
+    if(!fw){ fw = document.createElement("canvas"); fw.id = "fireworks"; fw.setAttribute("aria-hidden", "true"); document.body.appendChild(fw); }
+    if(fw.width !== innerWidth || fw.height !== innerHeight){ fw.width = innerWidth; fw.height = innerHeight; }
+    var hue = Math.random() * 360;
+    for(var i = 0; i < 70; i++){
+      var a = i / 70 * 6.283, v = 1.5 + Math.random() * 4;
+      sparks.push({x:x, y:y, vx:Math.cos(a)*v, vy:Math.sin(a)*v, life:1, c:"hsl(" + (hue + Math.random()*40) + ",100%,68%)"});
+    }
+    if(!fwRunning){ fwRunning = true; requestAnimationFrame(fwFrame); }
+  }
+  function fwFrame(){
+    var c = fw.getContext("2d");
+    c.globalCompositeOperation = "destination-out"; c.fillStyle = "rgba(0,0,0,.2)"; c.fillRect(0, 0, fw.width, fw.height);
+    c.globalCompositeOperation = "lighter";
+    sparks = sparks.filter(function(p){
+      p.x += p.vx; p.y += p.vy; p.vx *= .97; p.vy = p.vy * .97 + .045; p.life -= .014;
+      c.globalAlpha = Math.max(0, p.life); c.fillStyle = p.c;
+      c.beginPath(); c.arc(p.x, p.y, 2.2, 0, 6.3); c.fill();
+      return p.life > 0;
+    });
+    c.globalAlpha = 1;
+    if(sparks.length) requestAnimationFrame(fwFrame); else { c.clearRect(0, 0, fw.width, fw.height); fwRunning = false; }
+  }
+  function launchShow(){
+    if(state.tab !== "home" || state.modal || document.hidden) return;
+    [0, 350, 700].forEach(function(d){
+      setTimeout(function(){ firework(innerWidth * (.15 + Math.random() * .7), innerHeight * (.14 + Math.random() * .22)); }, d);
+    });
+  }
+  setInterval(function(){ if(state.screen === "home" && window.scrollY < 200) launchShow(); }, 9000);
 
   // ---------- boot ----------
   async function boot(){
