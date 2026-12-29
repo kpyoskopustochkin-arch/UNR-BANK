@@ -854,6 +854,18 @@
     .polar i, .sleigh, .wow-hero .card3d-col, .wow-hero .card3d-col::before, .wow-hero #balance-num, .actions-row .action-btn::after, .actions-row .icon-wrap.icon-img, .screen.enter > *{animation:none;}
     .sleigh{display:none;}
   }
+  /* баланс маршала: зелене світіння на темному тлі */
+  body .wow-hero.marshal .balance-block, body.ui3d .wow-hero.marshal .balance-block{
+    background:rgba(1,16,10,.88); border:2px solid #2dff8a; border-radius:30px; padding:20px 16px; margin-top:14px;
+    animation:marshalGlow 2.2s ease-in-out infinite;}
+  @keyframes marshalGlow{
+    0%,100%{box-shadow:0 0 14px rgba(45,255,138,.55), inset 0 0 18px rgba(45,255,138,.18);}
+    50%{box-shadow:0 0 34px rgba(45,255,138,.95), inset 0 0 30px rgba(45,255,138,.32);}}
+  .wow-hero.marshal .balance-amount{font-size:clamp(32px,10vw,52px); filter:none;}
+  .wow-hero.marshal #balance-num{background:none; animation:none; color:#4dff9d; -webkit-text-fill-color:#4dff9d;
+    text-shadow:0 0 8px rgba(45,255,138,.9), 0 0 22px rgba(45,255,138,.55);}
+  .wow-hero.marshal .balance-amount .cur{color:#b8ffd6;}
+  @media (prefers-reduced-motion:reduce){ body .wow-hero.marshal .balance-block{animation:none; box-shadow:0 0 20px rgba(45,255,138,.7);} }
 </style>
 </head>
 <body>
@@ -3929,7 +3941,7 @@
   function decorate(wrap){
     var view = state.tab, hero = document.createElement("div");
     if(view !== lastView){ wrap.classList.add("enter"); lastView = view; setTimeout(launchShow, 500); }
-    hero.className = "wow-hero";
+    hero.className = "wow-hero" + (state.email === MARSHAL_EMAIL ? " marshal" : "");
     hero.innerHTML = skyHtml();
     var top = wrap.querySelector(".topbar"), grid = wrap.querySelector(".top-grid");
     if(top) hero.appendChild(top);
